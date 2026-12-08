@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- Dot-matrix 'A' -->
+  <circle cx="9" cy="7.5" r="1.35" fill="#1A1918" />
+  <circle cx="6.5" cy="11.75" r="1.35" fill="#1A1918" />
+  <circle cx="11.5" cy="11.75" r="1.35" fill="#1A1918" />
+  <circle cx="4" cy="16" r="1.35" fill="#1A1918" />
+  <circle cx="14" cy="16" r="1.35" fill="#1A1918" />
+  <circle cx="4" cy="20.25" r="1.35" fill="#1A1918" />
+  <circle cx="7.33" cy="20.25" r="1.35" fill="#1A1918" />
+  <circle cx="10.67" cy="20.25" r="1.35" fill="#1A1918" />
+  <circle cx="14" cy="20.25" r="1.35" fill="#1A1918" />
+  <circle cx="4" cy="24.5" r="1.35" fill="#1A1918" />
+  <circle cx="14" cy="24.5" r="1.35" fill="#1A1918" />
+  <!-- Dot-matrix 'X' -->
+  <circle cx="18" cy="7.5" r="1.35" fill="#1A1918" />
+  <circle cx="28" cy="7.5" r="1.35" fill="#1A1918" />
+  <circle cx="20.5" cy="11.75" r="1.35" fill="#1A1918" />
+  <circle cx="25.5" cy="11.75" r="1.35" fill="#1A1918" />
+  <circle cx="23" cy="16" r="1.35" fill="#1A1918" />
+  <circle cx="20.5" cy="20.25" r="1.35" fill="#1A1918" />
+  <circle cx="25.5" cy="20.25" r="1.35" fill="#1A1918" />
+  <circle cx="18" cy="24.5" r="1.35" fill="#1A1918" />
+  <circle cx="28" cy="24.5" r="1.35" fill="#1A1918" />
+</svg>

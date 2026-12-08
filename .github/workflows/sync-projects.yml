@@ -1,0 +1,151 @@
+name: Sync Portfolio Projects
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Fetch GitHub repositories and sync to portfolio API
+        env:
+          GITHUB_OWNER: Ananth26x
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PORTFOLIO_API_URL: ${{ secrets.PORTFOLIO_API_URL }}
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+        run: |
+          node -e '
+          const owner = process.env.GITHUB_OWNER;
+          const ghToken = process.env.GITHUB_TOKEN || "";
+          const rawApiUrl = (process.env.PORTFOLIO_API_URL || "").trim().replace(/\/+$/, "");
+          const syncSecret = (process.env.SYNC_SECRET || "").trim();
+
+          if (!rawApiUrl) {
+            console.error("Missing PORTFOLIO_API_URL secret.");
+            process.exit(1);
+          }
+          if (!syncSecret) {
+            console.error("Missing SYNC_SECRET secret.");
+            process.exit(1);
+          }
+
+          const ghHeaders = {
+            "User-Agent": "ananth26x-portfolio-sync",
+            Accept: "application/vnd.github+json",
+            ...(ghToken ? { Authorization: `Bearer ${ghToken}` } : {}),
+          };
+
+          async function fetchAllRepos() {
+            const all = [];
+            let page = 1;
+            while (true) {
+              const url = `https://api.github.com/users/${owner}/repos?type=owner&sort=updated&per_page=100&page=${page}`;
+              const res = await fetch(url, { headers: ghHeaders });
+              if (!res.ok) {
+                throw new Error(`GitHub repos fetch failed (${res.status}): ${await res.text()}`);
+              }
+              const batch = await res.json();
+              if (!Array.isArray(batch) || batch.length === 0) break;
+              all.push(...batch);
+              if (batch.length < 100) break;
+              page += 1;
+            }
+            return all.filter((r) => !r.fork && !r.archived && r.visibility !== "private");
+          }
+
+          async function fetchRepoReadme(repoName) {
+            const res = await fetch(`https://api.github.com/repos/${owner}/${repoName}/readme`, {
+              headers: {
+                ...ghHeaders,
+                Accept: "application/vnd.github.raw+json",
+              },
+            });
+            if (!res.ok) return "";
+            const text = await res.text();
+            return text.slice(0, 180000);
+          }
+
+          async function fetchRepoLanguages(repoName, primaryLanguage) {
+            const res = await fetch(`https://api.github.com/repos/${owner}/${repoName}/languages`, {
+              headers: ghHeaders,
+            });
+            if (!res.ok) {
+              return primaryLanguage ? [primaryLanguage] : [];
+            }
+            const langs = await res.json();
+            const keys = Object.keys(langs || {});
+            if (keys.length === 0 && primaryLanguage) return [primaryLanguage];
+            return keys.slice(0, 10);
+          }
+
+          function formatTitle(name) {
+            return name
+              .replace(/[-_]+/g, " ")
+              .replace(/\b\w/g, (c) => c.toUpperCase());
+          }
+
+          async function main() {
+            const repos = await fetchAllRepos();
+            const projects = [];
+
+            for (let i = 0; i < repos.length; i++) {
+              const repo = repos[i];
+              const [readme, stack] = await Promise.all([
+                fetchRepoReadme(repo.name),
+                fetchRepoLanguages(repo.name, repo.language),
+              ]);
+              const topics = Array.isArray(repo.topics)
+                ? repo.topics.map((t) => String(t).toLowerCase())
+                : [];
+              const slug = repo.name.toLowerCase();
+
+              projects.push({
+                slug,
+                title: formatTitle(repo.name),
+                tagline: (repo.description || "").trim().slice(0, 580),
+                stack,
+                topics,
+                repoUrl: repo.html_url || "",
+                liveUrl: typeof repo.homepage === "string" ? repo.homepage.trim() : "",
+                readme,
+                featured: topics.includes("featured") || topics.includes("portfolio") || i < 3,
+                order: i,
+                source: "github",
+                updatedAt: repo.pushed_at || repo.updated_at || new Date().toISOString(),
+              });
+            }
+
+            const syncUrl = `${rawApiUrl}/api/projects/sync`;
+            const syncRes = await fetch(syncUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${syncSecret}`,
+              },
+              body: JSON.stringify({ projects, prune: true }),
+            });
+
+            const bodyText = await syncRes.text();
+            if (!syncRes.ok) {
+              console.error(`Sync API failed (${syncRes.status}): ${bodyText}`);
+              process.exit(1);
+            }
+
+            console.log(`Sync succeeded: ${bodyText}`);
+          }
+
+          main().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          '
