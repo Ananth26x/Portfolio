@@ -40,37 +40,65 @@ const PIPELINE_STEP_ACCENTS = [
   'var(--accent-ochre)',
 ];
 
+function resolveGitHubRepo(project) {
+  const fallback = { owner: 'Ananth26x', repo: project.slug };
+  if (typeof project.repoUrl !== 'string' || !project.repoUrl.trim()) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(project.repoUrl.trim());
+    if (!parsed.hostname.endsWith('github.com')) return fallback;
+    const parts = parsed.pathname.split('/').filter(Boolean);
+    if (parts.length >= 2) {
+      return {
+        owner: parts[0],
+        repo: parts[1].replace(/\.git$/i, ''),
+      };
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
 export function ReadmeDrawer({ project, onClose, onOutboundClick }) {
-  const preloadedReadme = typeof project.readme === 'string' ? project.readme.trim() : '';
+  const hasPreloadedReadme = typeof project.readme === 'string' && project.readme.trim().length > 0;
+  const preloadedReadme = hasPreloadedReadme ? project.readme : '';
   const [activeView, setActiveView] = useState('readme'); // 'readme' | 'architecture'
-  const [status, setStatus] = useState(() => (preloadedReadme ? 'loaded' : 'loading')); // 'loading' | 'loaded' | 'fallback'
+  const [status, setStatus] = useState(() => (hasPreloadedReadme ? 'loaded' : 'loading')); // 'loading' | 'loaded' | 'fallback'
   const [markdown, setMarkdown] = useState(() => preloadedReadme);
   const [errorDetail, setErrorDetail] = useState('');
   const [copied, setCopied] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
   const closeButtonRef = useRef(null);
 
-  const readmeUrl = `https://raw.githubusercontent.com/Ananth26x/${project.slug}/main/README.md`;
+  const { owner, repo } = resolveGitHubRepo(project);
+  const readmeApiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`;
   const architectureSteps =
     Array.isArray(project.architectureFlow) && project.architectureFlow.length > 0
       ? project.architectureFlow
       : DEFAULT_ARCHITECTURE_FLOWS[project.slug] || project.stack || [];
 
   useEffect(() => {
-    if (preloadedReadme && retryToken === 0) {
+    if (hasPreloadedReadme && retryToken === 0) {
       return undefined;
     }
 
     const controller = new AbortController();
 
-    fetch(readmeUrl, { signal: controller.signal })
+    fetch(readmeApiUrl, {
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/vnd.github.raw+json',
+      },
+    })
       .then(async (res) => {
         if (!res.ok) {
           throw new Error(`HTTP ${res.status} (${res.statusText || 'Not Found'})`);
         }
         const text = await res.text();
         if (!text.trim()) {
-          throw new Error('Upstream README.md returned an empty response.');
+          throw new Error('GitHub README response was empty.');
         }
         setMarkdown(text);
         setErrorDetail('');
@@ -78,7 +106,7 @@ export function ReadmeDrawer({ project, onClose, onOutboundClick }) {
       })
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        if (preloadedReadme) {
+        if (hasPreloadedReadme) {
           setMarkdown(preloadedReadme);
           setErrorDetail('');
           setStatus('loaded');
@@ -89,7 +117,7 @@ export function ReadmeDrawer({ project, onClose, onOutboundClick }) {
       });
 
     return () => controller.abort();
-  }, [preloadedReadme, readmeUrl, retryToken]);
+  }, [hasPreloadedReadme, preloadedReadme, readmeApiUrl, retryToken]);
 
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -219,7 +247,7 @@ export function ReadmeDrawer({ project, onClose, onOutboundClick }) {
           <p className="caption-5 font-mono-code text-[var(--text-secondary)] truncate min-w-0">
             {activeView === 'architecture'
               ? `${architectureSteps.length} pipeline stages`
-              : `github.com/Ananth26x/${project.slug}`}
+              : `github.com/${owner}/${repo}`}
           </p>
         </div>
 
