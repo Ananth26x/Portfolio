@@ -107,7 +107,12 @@ jobs:
               const topics = Array.isArray(repo.topics)
                 ? repo.topics.map((t) => String(t).toLowerCase())
                 : [];
-              const slug = repo.name.toLowerCase();
+              const slug = String(repo.name || "")
+                .toLowerCase()
+                .replace(/[^a-z0-9_-]+/g, "-")
+                .replace(/^[-_]+|[-_]+$/g, "")
+                .slice(0, 100);
+              if (!slug || !/^[a-z0-9][a-z0-9_-]{0,99}$/.test(slug)) continue;
 
               projects.push({
                 slug,
