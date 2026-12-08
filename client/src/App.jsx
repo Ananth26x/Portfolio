@@ -17,6 +17,24 @@ const EMAIL_ADDRESS = 'axananthan@outlook.com';
 const THEME_STORAGE_KEY = 'ax-portfolio-theme';
 const PROJECTS_PER_PAGE = 6;
 const MAX_STACK_FILTERS = 7;
+const DEFAULT_LIVE_API_URL = 'https://ax-portfolio-api.onrender.com';
+
+function getApiBaseUrl() {
+  const configured =
+    typeof import.meta.env?.VITE_API_URL === 'string' ? import.meta.env.VITE_API_URL.trim() : '';
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  if (
+    import.meta.env?.PROD &&
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1'
+  ) {
+    return DEFAULT_LIVE_API_URL;
+  }
+  return '';
+}
 
 const SKILL_GROUPS = [
   {
@@ -206,8 +224,10 @@ export function App() {
   // Fetch /api/projects catalog with clean fallback
   useEffect(() => {
     const controller = new AbortController();
+    const apiBase = getApiBaseUrl();
+    const projectsUrl = apiBase ? `${apiBase}/api/projects` : '/api/projects';
 
-    fetch('/api/projects', { signal: controller.signal })
+    fetch(projectsUrl, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);

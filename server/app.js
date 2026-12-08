@@ -82,6 +82,14 @@ export function createApp() {
   // In-memory fallback catalog used when MONGODB_URI is unset or unavailable
   let memoryProjects = SEED_PROJECTS.map((item, idx) => serializeProject(item, idx));
 
+  app.get('/', (_req, res) => {
+    res.json({
+      service: 'ax-portfolio-api',
+      status: 'ok',
+      endpoints: ['/api/health', '/api/projects', '/api/projects/sync'],
+    });
+  });
+
   app.get('/api/health', async (_req, res) => {
     const dbConnected = isMongoReady();
     let count = memoryProjects.length;
