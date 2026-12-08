@@ -14,11 +14,22 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 
-function hasUnsafeKeys(obj) {
-  for (const key of Object.keys(obj)) {
-    if (key.startsWith('$') || key === '__proto__' || key === 'constructor' || key === 'prototype') {
+export function hasUnsafeKeys(value, depth = 0) {
+  if (depth > 8 || value === null || typeof value !== 'object') return false;
+  if (Array.isArray(value)) {
+    return value.some((entry) => hasUnsafeKeys(entry, depth + 1));
+  }
+  for (const key of Object.keys(value)) {
+    if (
+      key.includes('$') ||
+      key.includes('.') ||
+      key === '__proto__' ||
+      key === 'constructor' ||
+      key === 'prototype'
+    ) {
       return true;
     }
+    if (hasUnsafeKeys(value[key], depth + 1)) return true;
   }
   return false;
 }
@@ -201,7 +212,7 @@ export function validateSyncPayload(body) {
   } else if (isPlainObject(body) && !hasUnsafeKeys(body)) {
     rawItems = [body];
   } else {
-    return { ok: false, error: 'Request body must be a plain project object or { projects: [...] }.' };
+    return { ok: false, error: 'Request body must be a safe plain project object or { projects: [...] }.' };
   }
 
   if (rawItems.length === 0 && !prune) {

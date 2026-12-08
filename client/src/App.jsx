@@ -142,6 +142,7 @@ export function App() {
   const [emailCopied, setEmailCopied] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const copyTimerRef = useRef(null);
+  const contactTrapRef = useRef(null);
 
   // Update ultra-thin reading progress bar via GPU-composited scaleX
   useEffect(() => {
@@ -387,6 +388,9 @@ export function App() {
   };
 
   const handleCopyEmail = async (source) => {
+    if (contactTrapRef.current && contactTrapRef.current.value.trim() !== '') {
+      return;
+    }
     try {
       await navigator.clipboard.writeText(EMAIL_ADDRESS);
       setEmailCopied(true);
@@ -902,7 +906,18 @@ export function App() {
 
         {/* CONTACT */}
         <RevealSection id="contact" ariaLabel="Contact information" className="space-y-6">
-          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] card-elevated p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="relative rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] card-elevated p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            {/* Hidden honeypot input ignored by assistive tech to guard interactive triggers from DOM-filling bots */}
+            <input
+              ref={contactTrapRef}
+              type="text"
+              name="company_website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              defaultValue=""
+              className="opacity-0 pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden"
+            />
             <div className="space-y-2 max-w-[560px]">
               <h2 className="heading-4 font-display text-[var(--text-primary)]">
                 Open to full stack and systems engineering roles

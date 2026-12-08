@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { SEED_PROJECTS } from './data/seedProjects.js';
 import { isMongoReady } from './db.js';
-import { requireSyncSecret, validateSyncPayload } from './lib/syncValidation.js';
+import { hasUnsafeKeys, requireSyncSecret, validateSyncPayload } from './lib/syncValidation.js';
 import { Project, serializeProject } from './models/Project.js';
 
 const DEFAULT_DEV_ORIGINS = [
@@ -13,6 +13,10 @@ const DEFAULT_DEV_ORIGINS = [
   'http://localhost:4173',
   'http://127.0.0.1:4173',
 ];
+
+const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST', 'OPTIONS']);
+const BLOCKED_WRITE_UA =
+  /(sqlmap|nikto|nmap|masscan|zgrab|dirbuster|gobuster|wpscan|acunetix|nessus|python-requests|python-urllib|scrapy|libwww-perl|go-http-client|curl\/)/i;
 
 function getAllowedOrigins() {
   const configured =
@@ -35,6 +39,28 @@ function sortProjects(list) {
   });
 }
 
+function rejectUnsafeQueryParams(req, res, next) {
+  if (req.query && hasUnsafeKeys(req.query)) {
+    return res.status(400).json({ error: 'Invalid query parameters.' });
+  }
+  return next();
+}
+
+function enforcePostIntegrity(req, res, next) {
+  if (req.method !== 'POST') return next();
+
+  const ua = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'].trim() : '';
+  if (!ua || BLOCKED_WRITE_UA.test(ua)) {
+    return res.status(403).json({ error: 'Request blocked.' });
+  }
+
+  if (!req.is('application/json')) {
+    return res.status(415).json({ error: 'Content-Type must be application/json.' });
+  }
+
+  return next();
+}
+
 export function createApp() {
   const app = express();
   const allowedOrigins = getAllowedOrigins();
@@ -44,10 +70,31 @@ export function createApp() {
 
   app.use(
     helmet({
-      contentSecurityPolicy: false,
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          baseUri: ["'none'"],
+          formAction: ["'none'"],
+        },
+      },
+      referrerPolicy: { policy: 'no-referrer' },
+      hsts: { maxAge: 31536000, includeSubDomains: true },
+      frameguard: { action: 'deny' },
+      xContentTypeOptions: true,
+      xPoweredBy: false,
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
+
+  app.use((req, res, next) => {
+    if (!ALLOWED_METHODS.has(req.method)) {
+      res.setHeader('Allow', 'GET, HEAD, POST, OPTIONS');
+      return res.status(405).json({ error: 'Method not allowed.' });
+    }
+    return next();
+  });
 
   app.use(
     cors({
@@ -61,25 +108,30 @@ export function createApp() {
     }),
   );
 
-  app.use(express.json({ limit: '1mb' }));
+  app.use(enforcePostIntegrity);
+  app.use(express.json({ limit: '256kb' }));
+  app.use(rejectUnsafeQueryParams);
 
-  const projectsLimiter = rateLimit({
+  const apiReadLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 120,
+    limit: 60,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    skip: (req) => req.path === '/projects/sync',
     message: { error: 'Too many requests, please try again shortly.' },
   });
 
   const syncLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 15,
+    limit: 10,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { error: 'Too many sync attempts, please try again later.' },
   });
 
-  // In-memory fallback catalog used when MONGODB_URI is unset or unavailable
+  app.use('/api', apiReadLimiter);
+
+  // In-memory catalog used when MONGODB_URI is unset or unavailable
   let memoryProjects = SEED_PROJECTS.map((item, idx) => serializeProject(item, idx));
 
   app.get('/', (_req, res) => {
@@ -113,7 +165,7 @@ export function createApp() {
     });
   });
 
-  app.get('/api/projects', projectsLimiter, async (_req, res) => {
+  app.get('/api/projects', async (_req, res) => {
     if (isMongoReady()) {
       try {
         const docs = await Project.find({}).sort({ featured: -1, order: 1, updatedAt: -1 }).lean();
@@ -208,6 +260,25 @@ export function createApp() {
       pruned: prunedCount,
       total: memoryProjects.length,
       mode: 'memory',
+    });
+  });
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: 'Not found.' });
+  });
+
+  app.use((err, _req, res, _next) => {
+    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+      return res.status(400).json({ error: 'Invalid JSON payload.' });
+    }
+    if (err?.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'Request payload exceeds size limit.' });
+    }
+
+    const isProd = process.env.NODE_ENV === 'production';
+    console.error('[API] Unhandled error:', isProd ? err?.message : err);
+    return res.status(err?.statusCode || 500).json({
+      error: isProd ? 'Internal server error.' : err?.message || 'Internal server error.',
     });
   });
 

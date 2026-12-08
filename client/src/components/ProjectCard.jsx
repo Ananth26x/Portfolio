@@ -1,5 +1,6 @@
+import { sanitizeExternalUrl } from '../lib/url.js';
 import { ArrowUpRightIcon, GitBranchIcon, GlobeIcon, TerminalWindowIcon } from './Icons.jsx';
-import { WireframePreview } from './WireframePreview.jsx';
+import { ProjectSchematic } from './ProjectSchematic.jsx';
 
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const CARD_ACCENTS = [
@@ -19,7 +20,9 @@ function formatProjectDate(isoDate) {
 
 export function ProjectCard({ project, index, onInspectReadme, onOutboundClick, featuredSpan = false }) {
   const num = String(index + 1).padStart(2, '0');
-  const hasLiveUrl = Boolean(project.liveUrl && project.liveUrl.trim());
+  const safeRepoUrl = sanitizeExternalUrl(project.repoUrl) || 'https://github.com/Ananth26x';
+  const safeLiveUrl = sanitizeExternalUrl(project.liveUrl);
+  const hasLiveUrl = Boolean(safeLiveUrl);
   const accent = CARD_ACCENTS[index % CARD_ACCENTS.length];
 
   return (
@@ -52,7 +55,7 @@ export function ProjectCard({ project, index, onInspectReadme, onOutboundClick, 
         <div className={featuredSpan ? 'flex-1 min-w-0 grid grid-cols-1 lg:grid-cols-12 gap-0' : 'flex-1 min-w-0 flex flex-col'}>
           {/* Visual Preview */}
           <div className={featuredSpan ? 'lg:col-span-7 min-w-0 p-4' : 'p-4 pb-0 min-w-0'}>
-            <WireframePreview project={project} index={index} />
+            <ProjectSchematic project={project} index={index} />
           </div>
 
           {/* Copy & Stack */}
@@ -107,7 +110,7 @@ export function ProjectCard({ project, index, onInspectReadme, onOutboundClick, 
 
           <div className="flex items-center gap-2">
             <a
-              href={project.repoUrl}
+              href={safeRepoUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => onOutboundClick('repo', project)}
@@ -120,7 +123,7 @@ export function ProjectCard({ project, index, onInspectReadme, onOutboundClick, 
 
             {hasLiveUrl ? (
               <a
-                href={project.liveUrl}
+                href={safeLiveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => onOutboundClick('live', project)}

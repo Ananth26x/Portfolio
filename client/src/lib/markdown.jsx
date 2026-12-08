@@ -1,11 +1,4 @@
-function isSafeHref(url) {
-  try {
-    const parsed = new URL(url, 'https://github.com');
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:';
-  } catch {
-    return false;
-  }
-}
+import { sanitizeExternalUrl } from './url.js';
 
 function renderInline(text, keyPrefix) {
   const tokens = [];
@@ -39,11 +32,14 @@ function renderInline(text, keyPrefix) {
       );
     } else if (token.startsWith('[')) {
       const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-      if (linkMatch && isSafeHref(linkMatch[2])) {
+      const safeHref = linkMatch
+        ? sanitizeExternalUrl(linkMatch[2], { allowMailto: true, base: 'https://github.com' })
+        : '';
+      if (linkMatch && safeHref) {
         tokens.push(
           <a
             key={key}
-            href={linkMatch[2]}
+            href={safeHref}
             target="_blank"
             rel="noopener noreferrer"
             className="underline decoration-[var(--accent-cerulean)] underline-offset-4 text-[var(--accent-cerulean)] hover:text-[var(--accent-terracotta)] transition-colors duration-300 ease-smooth"

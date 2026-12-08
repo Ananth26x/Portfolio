@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { renderMarkdownBlocks } from '../lib/markdown.jsx';
+import { sanitizeExternalUrl } from '../lib/url.js';
 import {
   ArrowUpRightIcon,
   CheckIcon,
@@ -73,6 +74,7 @@ export function ReadmeDrawer({ project, onClose, onOutboundClick }) {
   const closeButtonRef = useRef(null);
 
   const { owner, repo } = resolveGitHubRepo(project);
+  const safeRepoUrl = sanitizeExternalUrl(project.repoUrl) || `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const readmeApiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`;
   const architectureSteps =
     Array.isArray(project.architectureFlow) && project.architectureFlow.length > 0
@@ -387,7 +389,7 @@ export function ReadmeDrawer({ project, onClose, onOutboundClick }) {
                   </button>
 
                   <a
-                    href={project.repoUrl}
+                    href={safeRepoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => onOutboundClick('repo_fallback', project)}
@@ -410,7 +412,7 @@ export function ReadmeDrawer({ project, onClose, onOutboundClick }) {
             Press Esc to close
           </span>
           <a
-            href={project.repoUrl}
+            href={safeRepoUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => onOutboundClick('repo_drawer', project)}
