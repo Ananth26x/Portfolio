@@ -36,3 +36,4 @@ node --check server/index.js
 npm --prefix client run lint
 npm --prefix client run build
 ```
+<img width="1445" height="4902" alt="image" src="https://github.com/user-attachments/assets/12d2f4df-8eb5-4c9f-9add-b82804bbc5ab" />
