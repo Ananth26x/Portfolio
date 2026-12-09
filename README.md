@@ -1,39 +1,54 @@
-# AX Portfolio
+<div align="center">
+  <h1>AX PORTFOLIO</h1>
+  <p>
+    Self-updating full-stack developer portfolio backed by an Express 5 REST API, MongoDB Atlas persistence, and scheduled GitHub repository reconciliation.
+  </p>
+  <p>
+    <a href="https://ananth26x.onrender.com"><strong>Live Site</strong></a> ·
+    <a href="https://github.com/Ananth26x/Portfolio/actions"><strong>Sync Pipeline</strong></a> ·
+    <a href="https://github.com/Ananth26x"><strong>GitHub (@Ananth26x)</strong></a>
+  </p>
+</div>
 
-Full-stack developer portfolio for Ananthakrishnan, built with React, Tailwind CSS, Express, MongoDB Atlas, and automated GitHub repository synchronization.
+---
 
-## Architecture
+## Preview
 
-- **`client/`** — React + Vite + Tailwind CSS frontend with light/dark highland palette, architectural SVG schematics, project search, stack filtering, pagination, interactive README/architecture drawer, and printable resume modal.
-- **`server/`** — Hardened Express 5 + Mongoose REST API (`/`, `/api/health`, `/api/projects`, `/api/projects/sync`) with Helmet, CORS allowlisting, rate limiting, URL/query sanitization, and graceful in-memory seed fallback when `MONGODB_URI` is unavailable.
-- **`.github/workflows/sync-projects.yml`** — Scheduled and push-triggered GitHub Actions workflow that fetches public non-fork `Ananth26x` repositories (`README.md`, languages, topics, metadata) and reconciles them with `POST /api/projects/sync`.
+<p align="center">
+  <img
+    src="https://github.com/user-attachments/assets/12d2f4df-8eb5-4c9f-9add-b82804bbc5ab"
+    alt="AX Portfolio full-page preview showing hero section, featured projects grid, stack filters, and contact section"
+    width="100%"
+  />
+</p>
 
-## Local Development
+---
 
-### Prerequisites
-- Node.js 20+
-- Optional: MongoDB Atlas URI (`MONGODB_URI`)
+## Design Tokens & Visual System
 
-### Setup
+The interface is built around a high-contrast editorial grid with dual light/dark themes, custom SVG architectural schematics per project category, and zero third-party analytics or tracking scripts.
 
-1. Install dependencies:
-   ```bash
-   npm --prefix client install
-   npm --prefix server install
-   ```
-2. Configure environment variables:
-   - Copy `server/.env.example` to `server/.env` and set `PORT`, `CLIENT_ORIGIN`, `SYNC_SECRET`, and optionally `MONGODB_URI`.
-   - Copy `client/.env.example` to `client/.env` if overriding `VITE_API_URL`.
-3. Start development servers from the repository root:
-   ```bash
-   npm run dev
-   ```
+| Token | Value / Specification | Role |
+| :--- | :--- | :--- |
+| **Display & Headings** | `Space Grotesk` / `Syne` | Hero typography, project card titles, drawer headers |
+| **Body & UI Copy** | `Plus Jakarta Sans` / `Inter` | Project summaries, filter controls, modal content |
+| **Technical Metadata** | `JetBrains Mono` | Stack badges, timestamps, API status, endpoint labels |
+| **Light Surface / Ink** | `#F6F5F0` / `#141413` | Warm stone canvas with high-contrast charcoal typography |
+| **Dark Surface / Ink** | `#0D0E10` / `#ECEBE6` | Deep obsidian canvas with muted borders (`#23252A`) |
+| **Accent** | `#D95D39` / `#3B82F6` | Active stack filters, interactive states, primary CTAs |
 
-## Verification
+---
 
-```bash
-node --check server/index.js
-npm --prefix client run lint
-npm --prefix client run build
-```
-<img width="1445" height="4902" alt="image" src="https://github.com/user-attachments/assets/12d2f4df-8eb5-4c9f-9add-b82804bbc5ab" />
+## System Architecture
+
+```text
+GitHub Repositories (@Ananth26x)
+        │
+        ▼  (Scheduled & push-triggered GitHub Actions)
+POST /api/projects/sync  ──►  Express 5 + Helmet + Rate Limiter
+                                      │
+                                      ▼
+                              MongoDB Atlas (Mongoose)
+                                      │
+                                      ▼  (GET /api/projects)
+                         React 19 + Vite + Tailwind Client
